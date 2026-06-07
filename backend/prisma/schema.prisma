@@ -1,0 +1,83 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Users {
+  id             Int          @id @default(autoincrement())
+  email          String       @unique
+  username       String
+  password       String
+  profilepicture String?
+  Messages       Messages[]
+  Members        Members[]
+  friends1       Friends[]    @relation("FriendshipUser1")
+  friends2       Friends[]    @relation("FriendshipUser2")
+  Directchat     Directchat[]
+}
+
+model Group {
+  id              String     @id @default(uuid())
+  name            String
+  grouppicture    String?
+  groupdesciption String     @default("")
+  public          Boolean    @default(false)
+  createdate      DateTime   @default(now())
+  Members         Members[]
+  Messages        Messages[]
+}
+
+model Messages {
+  id         Int      @id @default(autoincrement())
+  user       Users?   @relation(fields: [userid], references: [id])
+  userid     Int?
+  groupid    String
+  group      Group    @relation(fields: [groupid], references: [id])
+  message    String
+  serversent Boolean  @default(false)
+  sendtime   DateTime @default(now())
+}
+
+model Members {
+  id      Int     @id @default(autoincrement())
+  user    Users   @relation(fields: [userid], references: [id])
+  userid  Int
+  group   Group   @relation(fields: [groupid], references: [id])
+  groupid String
+  owner   Boolean @default(false)
+  admin   Boolean @default(false)
+  member  Boolean @default(false)
+  online  Boolean @default(false)
+}
+
+model Friends {
+  id         String       @id @default(uuid())
+  user1      Users        @relation("FriendshipUser1", fields: [userid1], references: [id])
+  user2      Users        @relation("FriendshipUser2", fields: [userid2], references: [id])
+  userid1    Int
+  userid2    Int
+  status     String       @default("Pending")          //Accepted , Pending , Declined
+  Directchat Directchat[]
+}
+
+model Directchat {
+  id         Int      @id @default(autoincrement())
+  message    String
+  sendtime   DateTime @default(now())
+  friend     Friends  @relation(fields: [friendid], references: [id])
+  friendid   String
+  user       Users?   @relation(fields: [userid], references: [id])
+  userid     Int?
+  serversent Boolean  @default(false)
+}
