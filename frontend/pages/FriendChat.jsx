@@ -22,6 +22,7 @@ const FriendChat = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate("");
   const [cancall, setcancall] = useState(false);
+  const [ready, setReady] = useState(false);
 
   async function handleprevmessages(x) {
     try {
@@ -68,6 +69,8 @@ const FriendChat = () => {
     });
 
     socketRef.current.on("connect", () => {});
+
+    setReady(true);
   }
   async function peercon() {
     PeerRef.current = new Peer({
@@ -96,6 +99,7 @@ const FriendChat = () => {
         setcancall={setcancall}
         socketRef={socketRef}
         PeerRef={PeerRef}
+        ready={ready}
       />
       <div className="bg-gray-900 text-cyan-50 text-center p-3 mt-8">
         <div>

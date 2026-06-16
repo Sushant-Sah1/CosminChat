@@ -8,7 +8,7 @@ import io from "socket.io-client";
 import { setdirectchatid } from "../features/directchatid";
 import Peer from "peerjs";
 
-const Call = ({ cancall, setcancall, socketRef, PeerRef }) => {
+const Call = ({ cancall, setcancall, socketRef, PeerRef, ready }) => {
   console.log("RELOADME");
 
   const directchatid = useSelector((state) => state.directchatid.value);
@@ -52,6 +52,7 @@ const Call = ({ cancall, setcancall, socketRef, PeerRef }) => {
     setcallingstate("calling");
     socketRef.current.emit("getpeerids", { directchatid });
 
+    socketRef.current.off("givingids");
     socketRef.current.on("givingids", async (message) => {
       var x;
       console.log(message);
@@ -83,12 +84,17 @@ const Call = ({ cancall, setcancall, socketRef, PeerRef }) => {
     });
   }
 
-  if (PeerRef.current) {
-    PeerRef.current.on("call", function (call) {
+  useEffect(() => {
+    if (!ready || !PeerRef.current) return;
+
+    const handleIncomingCall = (call) => {
       callref.current = call;
       setcallingstate("gettingcall");
-    });
-  }
+    };
+
+    PeerRef.current.on("call", handleIncomingCall);
+    return () => PeerRef.current.off("call", handleIncomingCall);
+  }, [ready]);
 
   async function handleacceptcall() {
     console.log("SETTING MEDIA ");
@@ -111,65 +117,46 @@ const Call = ({ cancall, setcancall, socketRef, PeerRef }) => {
     });
   }
 
-  async function handletogglevid() {
-    console.log("YO");
+  function handletogglevid() {
     socketRef.current.emit("togglevid", { directchatid, userdetail });
-    socketRef.current.on("togcmd", async (message) => {
-      console.log(message);
-      for (var i of Object.keys(message[audio])) {
-        if (userdetail.id == i) {
-          var x = localStream;
-          x.getAudioTracks()[0].enabled = message[audio][i];
-          setlocalStream(x);
-        } else {
-          var x = remoteStream;
-          x.getAudioTracks()[0].enabled = message[audio][i];
-          setremoteStream(x);
-        }
-      }
-      for (var i of Object.keys(message[video])) {
-        if (userdetail.id == i) {
-          var x = localStream;
-          x.getVideoTracks()[0].enabled = message[video][i];
-          setlocalStream(x);
-        } else {
-          var x = remoteStream;
-          x.getVideoTracks()[0].enabled = message[video][i];
-          setremoteStream(x);
-        }
-      }
-    });
   }
 
-  async function handletoggleAudio() {
-    console.log("YO");
+  function handletoggleAudio() {
     socketRef.current.emit("toggleaud", { directchatid, userdetail });
-    socketRef.current.on("togcmd", async (message) => {
+  }
+
+  useEffect(() => {
+    if (!ready || !socketRef.current) return;
+
+    const handleTogCmd = (message) => {
       console.log(message);
       for (var i of Object.keys(message["audio"])) {
         if (userdetail.id == i) {
-          var x = localStream;
-          x.getAudioTracks()[0].enabled = message["audio"][i];
-          setlocalStream(x);
+          if (!localStream) continue;
+          localStream.getAudioTracks()[0].enabled = message["audio"][i];
+          setlocalStream(localStream);
         } else {
-          var x = remoteStream;
-          x.getAudioTracks()[0].enabled = message["audio"][i];
-          setremoteStream(x);
+          if (!remoteStream) continue;
+          remoteStream.getAudioTracks()[0].enabled = message["audio"][i];
+          setremoteStream(remoteStream);
         }
       }
       for (var i of Object.keys(message["video"])) {
         if (userdetail.id == i) {
-          var x = localStream;
-          x.getVideoTracks()[0].enabled = message["video"][i];
-          setlocalStream(x);
+          if (!localStream) continue;
+          localStream.getVideoTracks()[0].enabled = message["video"][i];
+          setlocalStream(localStream);
         } else {
-          var x = remoteStream;
-          x.getVideoTracks()[0].enabled = message["video"][i];
-          setremoteStream(x);
+          if (!remoteStream) continue;
+          remoteStream.getVideoTracks()[0].enabled = message["video"][i];
+          setremoteStream(remoteStream);
         }
       }
-    });
-  }
+    };
+
+    socketRef.current.on("togcmd", handleTogCmd);
+    return () => socketRef.current.off("togcmd", handleTogCmd);
+  }, [ready, localStream, remoteStream]);
 
   function stopStream(stream) {
     if (!stream) return;
@@ -182,18 +169,48 @@ const Call = ({ cancall, setcancall, socketRef, PeerRef }) => {
     // console.log("YO");
     socketRef.current.emit("endcall", { directchatid });
   }
-  if (socketRef.current) {
-    socketRef.current.on("endcmd", async (message) => {
+
+  async function handledeclinecall() {
+    // console.log("YO");
+    socketRef.current.emit("decline", { directchatid });
+  }
+
+  useEffect(() => {
+    if (!ready || !socketRef.current) return;
+
+    const handledecline = () => {
+      stopStream(localStream);
+      if (callref.current) {
+        callref.current.close();
+        callref.current = null;
+      }
+      setcallingstate("");
+      setlocalStream(null);
+      setremoteStream(null);
+    };
+
+    socketRef.current.on("declinec", handledecline);
+    return () => socketRef.current.off("declinec", handledecline);
+  }, [ready, localStream]);
+
+  useEffect(() => {
+    if (!ready || !socketRef.current) return;
+
+    const handleEndCmd = () => {
       console.log("END PLS");
       stopStream(localStream);
       if (callref.current) {
         callref.current.close();
         callref.current = null;
       }
-      setcallingstate(null);
-    });
-  }
-  
+      setcallingstate("");
+      setlocalStream(null);
+      setremoteStream(null);
+    };
+
+    socketRef.current.on("endcmd", handleEndCmd);
+    return () => socketRef.current.off("endcmd", handleEndCmd);
+  }, [ready, localStream]);
 
   useEffect(() => {
     if (callingstate !== "call" || !remoteStream || !localStream) return;
@@ -322,16 +339,7 @@ const Call = ({ cancall, setcancall, socketRef, PeerRef }) => {
               </button>
               <button
                 onClick={() => {
-                  // callref.current.close();
-                  // socketRef.current.emit("sendmessage", {
-                  //   message: messageref.current.value,
-                  //   groupid: groupdetail.id,
-                  //   userid: userdetail.id,
-                  // });
-                  socketRef.current.emit("Decline", {
-                    directchatid: directchatid.id,
-                  });
-                  console.log("call declined");
+                  handledeclinecall();
                 }}
               >
                 Decline

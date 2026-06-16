@@ -187,16 +187,17 @@ io.on("connection", async (socket) => {
   socket.on("getpeerids", async (data) => {
     console.log("GETIING IDS");
     console.log(data.directchatid.id);
-    io.to(directchatid).emit("givingids", call[data.directchatid.id]);
-    if (!callvid[data.directchatid.id]) {
-      callvid[data.directchatid.id] = call[data.directchatid.id];
+    const dcid = data.directchatid.id;
+    socket.emit("givingids", call[dcid]);
+    if (!callvid[dcid]) {
+      callvid[dcid] = {};
     }
-    if (!callaud[data.directchatid.id]) {
-      callaud[data.directchatid.id] = call[data.directchatid.id];
+    if (!callaud[dcid]) {
+      callaud[dcid] = {};
     }
-    for (var i of Object.keys(call[data.directchatid.id])) {
-      callaud[data.directchatid.id][i] = false;
-      callvid[data.directchatid.id][i] = false;
+    for (var i of Object.keys(call[dcid])) {
+      if (!(i in callaud[dcid])) callaud[dcid][i] = false;
+      if (!(i in callvid[dcid])) callvid[dcid][i] = false;
     }
   });
 
@@ -222,6 +223,11 @@ io.on("connection", async (socket) => {
 
     // console.log(data.directchatid.id);
     io.to(dcid).emit("togcmd", { video: callvid[dcid], audio: callaud[dcid] });
+  });
+
+  socket.on("decline", async (data) => {
+    const dcid = data.directchatid.id;
+    io.to(dcid).emit("declinec");
   });
 
   socket.on("endcall", async (data) => {
